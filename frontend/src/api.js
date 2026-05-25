@@ -16,7 +16,9 @@ export async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
   const token = getToken();
   if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(path, { ...opts, headers });
+  const base = import.meta.env.VITE_BACKEND_URL || '';
+  const url = /^https?:\/\//.test(path) ? path : base + path;
+  const res = await fetch(url, { ...opts, headers });
   if (res.status === 401 && !path.endsWith('/login')) {
     clearSession();
     window.location.href = '/login';

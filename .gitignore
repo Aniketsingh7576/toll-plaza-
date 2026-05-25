@@ -2,7 +2,6 @@ node_modules/
 .env
 dist/
 build/
-videos/
 uploads/
 recordings/
 captures/

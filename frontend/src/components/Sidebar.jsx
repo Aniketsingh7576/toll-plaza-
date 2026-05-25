@@ -44,15 +44,6 @@ export default function Sidebar() {
         </div>
       ))}
 
-      <div className="side-foot">
-        <div className="user-chip">
-          <div className="avatar">F</div>
-          <div>
-            <div className="user-name">Flow Admin</div>
-            <div className="user-role">admin</div>
-          </div>
-        </div>
-      </div>
     </aside>
   );
 }

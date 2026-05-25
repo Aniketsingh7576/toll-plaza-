@@ -27,14 +27,15 @@ export function BarChart3D({ data, labels, height = 280 }) {
     ctx.clearRect(0, 0, w, h);
     const padL=30, padR=20, padT=20, padB=30;
     const cw = w-padL-padR, ch = h-padT-padB;
-    const max = Math.max(...data) * 1.15;
+    const max = (Math.max(...data) || 1) * 1.15;
     ctx.strokeStyle = '#eaecf0'; ctx.lineWidth = 1; ctx.setLineDash([4,4]);
     for (let i=0;i<=4;i++){ const y=padT+ch*i/4; ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+cw,y); ctx.stroke(); }
     ctx.setLineDash([]);
     const bw = cw / data.length;
     data.forEach((v,i)=>{
       const x = padL + i*bw + bw*0.18;
-      const bh = (v/max)*ch;
+      const bh = v > 0 ? (v/max)*ch : 0;
+      if (bh <= 0) return;
       const y = padT + ch - bh;
       const width = bw*0.55;
       ctx.fillStyle = '#000000';

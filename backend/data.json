@@ -3127,6 +3127,17 @@
   ],
   "cameras": [
     {
+      "id": 18,
+      "name": "ANPR Demo Feed",
+      "lane": "Lane 1",
+      "res": "1080P",
+      "status": "live",
+      "fps": 25,
+      "plate": "—",
+      "url": "/videos/demo_video.mp4",
+      "type": "ANPR"
+    },
+    {
       "id": 17,
       "name": "ANPR Demo Feed",
       "lane": "Lane 1",
@@ -3639,6 +3650,283 @@
       "speed": 99,
       "fine": 1100,
       "status": "Pending"
+    }
+  ],
+  "anprCameras": [
+    {
+      "id": 1,
+      "lane": "Lane 1",
+      "role": "Front",
+      "ip": "192.168.1.11",
+      "resolution": "4K UHD",
+      "framerate": 30,
+      "active": true,
+      "kind": "ANPR"
+    },
+    {
+      "id": 2,
+      "lane": "Lane 1",
+      "role": "Rear",
+      "ip": "192.168.1.12",
+      "resolution": "4K UHD",
+      "framerate": 30,
+      "active": true,
+      "kind": "ANPR"
+    },
+    {
+      "id": 3,
+      "lane": "Lane 2",
+      "role": "Front",
+      "ip": "192.168.2.11",
+      "resolution": "4K UHD",
+      "framerate": 30,
+      "active": true,
+      "kind": "ANPR"
+    },
+    {
+      "id": 4,
+      "lane": "Lane 2",
+      "role": "Rear",
+      "ip": "192.168.2.12",
+      "resolution": "4K UHD",
+      "framerate": 30,
+      "active": true,
+      "kind": "ANPR"
+    },
+    {
+      "id": 5,
+      "lane": "Lane 3",
+      "role": "Front",
+      "ip": "192.168.3.11",
+      "resolution": "1080P",
+      "framerate": 25,
+      "active": true,
+      "kind": "ANPR"
+    },
+    {
+      "id": 6,
+      "lane": "Lane 3",
+      "role": "Rear",
+      "ip": "192.168.3.12",
+      "resolution": "1080P",
+      "framerate": 25,
+      "active": true,
+      "kind": "ANPR"
+    },
+    {
+      "id": 7,
+      "lane": "Lane 4",
+      "role": "Front",
+      "ip": "192.168.4.11",
+      "resolution": "1080P",
+      "framerate": 25,
+      "active": true,
+      "kind": "ANPR"
+    },
+    {
+      "id": 8,
+      "lane": "Lane 4",
+      "role": "Rear",
+      "ip": "192.168.4.12",
+      "resolution": "1080P",
+      "framerate": 25,
+      "active": true,
+      "kind": "ANPR"
+    },
+    {
+      "id": 9,
+      "kind": "Surveillance",
+      "label": "Surveillance 1",
+      "zone": "Plaza Overview",
+      "ip": "192.168.10.1",
+      "resolution": "4K UHD",
+      "framerate": 25,
+      "active": true
+    },
+    {
+      "id": 10,
+      "kind": "Surveillance",
+      "label": "Surveillance 2",
+      "zone": "Entry Zone",
+      "ip": "192.168.10.2",
+      "resolution": "1080P",
+      "framerate": 25,
+      "active": true
+    }
+  ],
+  "rfidConfig": {
+    "npciHost": "https://npci.org.in/fastag/api/v2",
+    "timeoutMs": 3000,
+    "readRatePct": 95,
+    "retryAttempts": 3,
+    "autoBlacklist": true,
+    "dedupFilter": true
+  },
+  "tollRates": [
+    {
+      "id": 1,
+      "key": "car",
+      "label": "Car / Jeep",
+      "sub": "2-axle",
+      "icon": "🚗",
+      "amount": 185
+    },
+    {
+      "id": 2,
+      "key": "lcv",
+      "label": "LCV / Mini Bus",
+      "sub": "2-axle light",
+      "icon": "🚐",
+      "amount": 285
+    },
+    {
+      "id": 3,
+      "key": "bus",
+      "label": "Bus / Truck",
+      "sub": "2-axle heavy",
+      "icon": "🚌",
+      "amount": 445
+    },
+    {
+      "id": 4,
+      "key": "axle3",
+      "label": "3-Axle",
+      "sub": "3-axle",
+      "icon": "🚛",
+      "amount": 685
+    },
+    {
+      "id": 5,
+      "key": "axle46",
+      "label": "4-6 Axle",
+      "sub": "4-6 axle",
+      "icon": "🚚",
+      "amount": 985
+    },
+    {
+      "id": 6,
+      "key": "oversize",
+      "label": "Oversized (7+)",
+      "sub": "7+ axle",
+      "icon": "🚜",
+      "amount": 1485
+    }
+  ],
+  "systemSettings": {
+    "general": {
+      "plazaName": "NH-48 Gurugram Toll Plaza",
+      "plazaCode": "NHAI-NH48-GGN-01",
+      "timeZone": "Asia/Kolkata (IST +05:30)",
+      "retentionDays": 365,
+      "reportEmail": "toll.nhai.nh48@gov.in"
+    },
+    "features": {
+      "autoViolation": true,
+      "bankSync": true,
+      "cctvRecording": true,
+      "nightMode": true,
+      "smsAlerts": false,
+      "maintenance": false,
+      "debugLogging": false
+    }
+  },
+  "systemUsers": [
+    {
+      "id": 1,
+      "name": "System Administrator",
+      "username": "admin",
+      "role": "Super Admin",
+      "email": "admin@mlff.gov.in",
+      "last": "2025-03-30 21:08",
+      "status": "Active"
+    },
+    {
+      "id": 2,
+      "name": "Rakesh Kumar",
+      "username": "rakesh.kumar",
+      "role": "Operator",
+      "email": "rakesh.k@nhai.gov.in",
+      "last": "2025-03-30 08:15",
+      "status": "Active"
+    },
+    {
+      "id": 3,
+      "name": "Priya Sharma",
+      "username": "priya.sharma",
+      "role": "Supervisor",
+      "email": "priya.s@nhai.gov.in",
+      "last": "2025-03-29 22:40",
+      "status": "Active"
+    },
+    {
+      "id": 4,
+      "name": "Amit Verma",
+      "username": "amit.verma",
+      "role": "Operator",
+      "email": "amit.v@nhai.gov.in",
+      "last": "2025-03-28 14:22",
+      "status": "Inactive"
+    },
+    {
+      "id": 5,
+      "name": "Neha Singh",
+      "username": "neha.singh",
+      "role": "Report Manager",
+      "email": "neha.s@nhai.gov.in",
+      "last": "2025-03-30 19:55",
+      "status": "Active"
+    }
+  ],
+  "thresholds": {
+    "speedKmh": 63,
+    "violationPct": 5,
+    "failedTxn": 10,
+    "cameraDowntimeMin": 5,
+    "rfidReadRatePct": 95,
+    "pingTimeoutMs": 100
+  },
+  "commSettings": {
+    "alertEmails": "toll.ops@nhai.gov.in",
+    "smsNumbers": "+91-98765XXXXX",
+    "webhookUrl": "https://hooks.nhai.gov.in/mlff/alerts",
+    "emailAlertsEnabled": true
+  },
+  "lanes": [
+    {
+      "id": 1,
+      "name": "Lane 1",
+      "direction": "Entry",
+      "speed": 60,
+      "headway": 10,
+      "toll": 185,
+      "active": true
+    },
+    {
+      "id": 2,
+      "name": "Lane 2",
+      "direction": "Entry",
+      "speed": 60,
+      "headway": 10,
+      "toll": 185,
+      "active": true
+    },
+    {
+      "id": 3,
+      "name": "Lane 3",
+      "direction": "Exit",
+      "speed": 60,
+      "headway": 10,
+      "toll": 185,
+      "active": true
+    },
+    {
+      "id": 4,
+      "name": "Lane 4",
+      "direction": "Exit",
+      "speed": 60,
+      "headway": 10,
+      "toll": 185,
+      "active": false
     }
   ]
 }

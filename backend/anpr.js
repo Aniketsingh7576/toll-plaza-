@@ -61,9 +61,52 @@ function broadcast(event, payload) {
 }
 
 /* ---------- toll logic ---------- */
-const TOLL_BY_CLASS = {
+// Default fallback table — used only if data.json is unreadable or missing rates.
+const TOLL_BY_CLASS_FALLBACK = {
   'Car / Jeep': 185, 'LCV': 285, 'Bus': 445, '3-Axle': 685, 'Oversized': 985,
 };
+
+// Map vehicle-class strings sent by the ANPR worker → toll-rate keys in data.json.
+const CLASS_TO_RATE_KEY = {
+  'Car / Jeep': 'car',
+  'LCV':        'lcv',
+  'Bus':        'bus',
+  'Truck':      'bus',
+  '3-Axle':     'axle3',
+  '4-6 Axle':   'axle46',
+  'Oversized':  'oversize',
+};
+
+// Cache + mtime-based hot-reload for data.json (toll rates, thresholds).
+const DATA_JSON = path.join(__dirname, 'data.json');
+let _dataCache = { mtime: 0, data: null };
+function readData() {
+  try {
+    const st = fs.statSync(DATA_JSON);
+    if (st.mtimeMs !== _dataCache.mtime) {
+      _dataCache = { mtime: st.mtimeMs, data: JSON.parse(fs.readFileSync(DATA_JSON, 'utf8')) };
+    }
+    return _dataCache.data || {};
+  } catch { return _dataCache.data || {}; }
+}
+function tollAmountFor(cls) {
+  const data = readData();
+  const rates = data.tollRates;
+  if (Array.isArray(rates)) {
+    const key = CLASS_TO_RATE_KEY[cls];
+    const hit = key && rates.find(r => r.key === key);
+    if (hit && Number.isFinite(+hit.amount)) return +hit.amount;
+    // fallback: match by label substring (handles UI-edited labels)
+    const byLabel = rates.find(r => String(r.label || '').toLowerCase().includes(String(cls || '').toLowerCase()));
+    if (byLabel) return +byLabel.amount;
+  }
+  return TOLL_BY_CLASS_FALLBACK[cls] || TOLL_BY_CLASS_FALLBACK['Car / Jeep'];
+}
+
+// Pluggable notifier — index.js sets this so threshold alerts surface in the bell.
+let _notifier = null;
+function setNotifier(fn) { _notifier = fn; }
+function pushNotif(n) { try { _notifier && _notifier(n); } catch {} }
 
 function nextTxnId() {
   const row = db.prepare(`SELECT id FROM toll_transactions ORDER BY id DESC LIMIT 1`).get();
@@ -76,7 +119,7 @@ function findFastag(plate) {
 }
 
 function deductToll({ plate, cls, lane, speed, plate_image, confidence }) {
-  const amount = TOLL_BY_CLASS[cls] || TOLL_BY_CLASS['Car / Jeep'];
+  const amount = tollAmountFor(cls);
   const acct = findFastag(plate);
 
   let mode = 'Violation', status = 'Violation', tag = null, finalAmt = amount;
@@ -156,6 +199,19 @@ router.post('/api/anpr/detect', workerAuth, upload.single('plate_image'), async 
   // Push "transaction" event
   broadcast('transaction', txn);
 
+  // Threshold-driven alerts (speed). Reads thresholds live from data.json.
+  try {
+    const t = (readData().thresholds) || {};
+    const spd = +speed || 0;
+    if (t.speedKmh && spd > +t.speedKmh) {
+      pushNotif({
+        kind: 'warn',
+        title: 'Speed Threshold Exceeded',
+        body: `Vehicle ${plate} on ${lane} clocked ${spd} km/h (limit ${t.speedKmh}).`,
+      });
+    }
+  } catch {}
+
   res.json({ ok: true, txn });
 });
 
@@ -202,4 +258,4 @@ router.get('/api/anpr/stream', (req, res) => {
   req.on('close', () => { clearInterval(ka); sseClients.delete(res); });
 });
 
-module.exports = { router, db, broadcast };
+module.exports = { router, db, broadcast, setNotifier };

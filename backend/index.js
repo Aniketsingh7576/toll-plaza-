@@ -56,6 +56,144 @@ let db = loadDB();
   saveDB();
 })();
 
+/* ---------- ANPR & surveillance camera settings (auto-seed defaults) ---------- */
+(function seedAnprCameras() {
+  db.anprCameras = db.anprCameras || [];
+  const nextId = () => (db.anprCameras.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1;
+  let changed = false;
+
+  // ANPR rows (one per lane × {Front, Rear})
+  for (let lane = 1; lane <= 4; lane++) {
+    const hiRes = lane <= 2;
+    for (const role of ['Front', 'Rear']) {
+      const exists = db.anprCameras.some(c => c.kind !== 'Surveillance' && c.lane === `Lane ${lane}` && c.role === role);
+      if (exists) continue;
+      db.anprCameras.push({
+        id: nextId(),
+        kind: 'ANPR',
+        lane: `Lane ${lane}`,
+        role,
+        ip: `192.168.${lane}.${role === 'Front' ? 11 : 12}`,
+        resolution: hiRes ? '4K UHD' : '1080P',
+        framerate: hiRes ? 30 : 25,
+        active: lane !== 4,
+      });
+      changed = true;
+    }
+  }
+
+  // Surveillance rows
+  const surv = [
+    { label: 'Surveillance 1', zone: 'Plaza Overview', ip: '192.168.10.1', resolution: '4K UHD', framerate: 25 },
+    { label: 'Surveillance 2', zone: 'Entry Zone',     ip: '192.168.10.2', resolution: '1080P',  framerate: 25 },
+  ];
+  for (const s of surv) {
+    if (db.anprCameras.some(c => c.kind === 'Surveillance' && c.label === s.label)) continue;
+    db.anprCameras.push({ id: nextId(), kind: 'Surveillance', ...s, active: true });
+    changed = true;
+  }
+
+  // Back-fill `kind` on legacy rows that pre-date this field
+  for (const c of db.anprCameras) {
+    if (!c.kind) { c.kind = 'ANPR'; changed = true; }
+  }
+
+  if (changed) saveDB();
+})();
+
+/* ---------- Lanes (auto-seed defaults, single source of truth) ---------- */
+(function seedLanes() {
+  if (Array.isArray(db.lanes) && db.lanes.length) return;
+  db.lanes = [
+    { id: 1, name:'Lane 1', direction:'Entry', speed:60, headway:10, toll:185, active:true  },
+    { id: 2, name:'Lane 2', direction:'Entry', speed:60, headway:10, toll:185, active:true  },
+    { id: 3, name:'Lane 3', direction:'Exit',  speed:60, headway:10, toll:185, active:true  },
+    { id: 4, name:'Lane 4', direction:'Exit',  speed:60, headway:10, toll:185, active:false },
+  ];
+  saveDB();
+})();
+
+/* ---------- RFID & Toll Rates (auto-seed defaults) ---------- */
+(function seedRfidRates() {
+  let changed = false;
+  if (!db.rfidConfig) {
+    db.rfidConfig = {
+      npciHost: 'https://npci.org.in/fastag/api/v2',
+      timeoutMs: 3000,
+      readRatePct: 95,
+      retryAttempts: 3,
+      autoBlacklist: true,
+      dedupFilter: true,
+    };
+    changed = true;
+  }
+  if (!Array.isArray(db.tollRates) || !db.tollRates.length) {
+    db.tollRates = [
+      { id: 1, key: 'car',      label: 'Car / Jeep',     sub: '2-axle',       icon: '🚗', amount: 185  },
+      { id: 2, key: 'lcv',      label: 'LCV / Mini Bus', sub: '2-axle light', icon: '🚐', amount: 285  },
+      { id: 3, key: 'bus',      label: 'Bus / Truck',    sub: '2-axle heavy', icon: '🚌', amount: 445  },
+      { id: 4, key: 'axle3',    label: '3-Axle',         sub: '3-axle',       icon: '🚛', amount: 685  },
+      { id: 5, key: 'axle46',   label: '4-6 Axle',       sub: '4-6 axle',     icon: '🚚', amount: 985  },
+      { id: 6, key: 'oversize', label: 'Oversized (7+)', sub: '7+ axle',      icon: '🚜', amount: 1485 },
+    ];
+    changed = true;
+  }
+  if (changed) saveDB();
+})();
+
+/* ---------- System Settings / System Users / Thresholds (auto-seed defaults) ---------- */
+(function seedMisc() {
+  let changed = false;
+  if (!db.systemSettings) {
+    db.systemSettings = {
+      general: {
+        plazaName: 'NH-48 Gurugram Toll Plaza',
+        plazaCode: 'NHAI-NH48-GGN-01',
+        timeZone: 'Asia/Kolkata (IST +05:30)',
+        retentionDays: 365,
+        reportEmail: 'toll.nhai.nh48@gov.in',
+      },
+      features: {
+        autoViolation: true,
+        bankSync: true,
+        cctvRecording: true,
+        nightMode: true,
+        smsAlerts: false,
+        maintenance: false,
+        debugLogging: false,
+      },
+    };
+    changed = true;
+  }
+  if (!Array.isArray(db.systemUsers) || !db.systemUsers.length) {
+    db.systemUsers = [
+      { id: 1, name: 'System Administrator', username: 'admin',        role: 'Super Admin',    email: 'admin@mlff.gov.in',   last: '2025-03-30 21:08', status: 'Active'   },
+      { id: 2, name: 'Rakesh Kumar',         username: 'rakesh.kumar', role: 'Operator',       email: 'rakesh.k@nhai.gov.in', last: '2025-03-30 08:15', status: 'Active'   },
+      { id: 3, name: 'Priya Sharma',         username: 'priya.sharma', role: 'Supervisor',     email: 'priya.s@nhai.gov.in',  last: '2025-03-29 22:40', status: 'Active'   },
+      { id: 4, name: 'Amit Verma',           username: 'amit.verma',   role: 'Operator',       email: 'amit.v@nhai.gov.in',   last: '2025-03-28 14:22', status: 'Inactive' },
+      { id: 5, name: 'Neha Singh',           username: 'neha.singh',   role: 'Report Manager', email: 'neha.s@nhai.gov.in',   last: '2025-03-30 19:55', status: 'Active'   },
+    ];
+    changed = true;
+  }
+  if (!db.thresholds) {
+    db.thresholds = {
+      speedKmh: 60, violationPct: 5, failedTxn: 10,
+      cameraDowntimeMin: 5, rfidReadRatePct: 95, pingTimeoutMs: 100,
+    };
+    changed = true;
+  }
+  if (!db.commSettings) {
+    db.commSettings = {
+      alertEmails: 'toll.ops@nhai.gov.in',
+      smsNumbers: '+91-98765XXXXX',
+      webhookUrl: 'https://hooks.nhai.gov.in/mlff/alerts',
+      emailAlertsEnabled: true,
+    };
+    changed = true;
+  }
+  if (changed) saveDB();
+})();
+
 /* ---------- auth ---------- */
 const tokens = new Map();   // token -> username
 function makeToken() { return crypto.randomBytes(24).toString('hex'); }
@@ -541,22 +679,235 @@ app.delete('/api/cameras/:id', authRequired, async (req, res) => {
   res.json({ ok: true });
 });
 
+/* ---------- ANPR camera settings CRUD ---------- */
+const RESOLUTIONS = ['4K UHD', '1440P', '1080P', '720P', '480P'];
+
+function sanitizeAnpr(body, base = {}) {
+  const out = { ...base };
+  if (body.kind != null)       out.kind = (String(body.kind) === 'Surveillance') ? 'Surveillance' : 'ANPR';
+  if (body.lane != null)       out.lane = String(body.lane);
+  if (body.role != null)       out.role = (String(body.role) === 'Rear') ? 'Rear' : 'Front';
+  if (body.label != null)      out.label = String(body.label);
+  if (body.zone != null)       out.zone = String(body.zone);
+  if (body.ip != null)         out.ip = String(body.ip);
+  if (body.resolution != null) out.resolution = RESOLUTIONS.includes(body.resolution) ? body.resolution : String(body.resolution);
+  if (body.framerate != null)  out.framerate = Math.max(1, Math.min(120, +body.framerate || 0));
+  if (body.active != null)     out.active = !!body.active;
+  return out;
+}
+
+app.get('/api/anpr-cameras', authRequired, (req, res) => {
+  res.json({ items: db.anprCameras || [], resolutions: RESOLUTIONS });
+});
+
+app.post('/api/anpr-cameras', authRequired, (req, res) => {
+  const cam = sanitizeAnpr(req.body || {}, {
+    id: ((db.anprCameras || []).reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1,
+    lane: 'Lane 1', role: 'Front', ip: '', resolution: '1080P', framerate: 25, active: true,
+  });
+  (db.anprCameras = db.anprCameras || []).push(cam);
+  saveDB();
+  res.json(cam);
+});
+
+app.put('/api/anpr-cameras/:id', authRequired, (req, res) => {
+  const id = +req.params.id;
+  const i = (db.anprCameras || []).findIndex(c => c.id === id);
+  if (i === -1) return res.status(404).json({ error: 'not found' });
+  db.anprCameras[i] = sanitizeAnpr(req.body || {}, db.anprCameras[i]);
+  saveDB();
+  res.json(db.anprCameras[i]);
+});
+
+app.delete('/api/anpr-cameras/:id', authRequired, (req, res) => {
+  const id = +req.params.id;
+  const i = (db.anprCameras || []).findIndex(c => c.id === id);
+  if (i === -1) return res.status(404).json({ error: 'not found' });
+  db.anprCameras.splice(i, 1);
+  saveDB();
+  res.json({ ok: true });
+});
+
+/* ---------- RFID config + toll rates ---------- */
+app.get('/api/rfid-config', authRequired, (req, res) => {
+  res.json({ rfid: db.rfidConfig, rates: db.tollRates });
+});
+
+app.put('/api/rfid-config', authRequired, (req, res) => {
+  const b = req.body || {};
+  const r = db.rfidConfig;
+  if (b.npciHost      != null) r.npciHost      = String(b.npciHost);
+  if (b.timeoutMs     != null) r.timeoutMs     = Math.max(100, Math.min(60000, +b.timeoutMs || 0));
+  if (b.readRatePct   != null) r.readRatePct   = Math.max(0,   Math.min(100,   +b.readRatePct || 0));
+  if (b.retryAttempts != null) r.retryAttempts = Math.max(0,   Math.min(10,    +b.retryAttempts || 0));
+  if (b.autoBlacklist != null) r.autoBlacklist = !!b.autoBlacklist;
+  if (b.dedupFilter   != null) r.dedupFilter   = !!b.dedupFilter;
+  saveDB();
+  res.json(r);
+});
+
+app.put('/api/toll-rates/:id', authRequired, (req, res) => {
+  const id = +req.params.id;
+  const rate = (db.tollRates || []).find(x => x.id === id);
+  if (!rate) return res.status(404).json({ error: 'not found' });
+  const b = req.body || {};
+  if (b.amount != null) rate.amount = Math.max(0, Math.min(100000, +b.amount || 0));
+  if (b.label  != null) rate.label  = String(b.label);
+  if (b.sub    != null) rate.sub    = String(b.sub);
+  saveDB();
+  res.json(rate);
+});
+
+/* ---------- Lanes (SSOT) ---------- */
+app.get('/api/lanes', authRequired, (req, res) => res.json(db.lanes || []));
+app.put('/api/lanes/:id', authRequired, (req, res) => {
+  const id = +req.params.id;
+  const l = (db.lanes || []).find(x => x.id === id);
+  if (!l) return res.status(404).json({ error: 'not found' });
+  const b = req.body || {};
+  if (b.name      != null) l.name      = String(b.name);
+  if (b.direction != null) l.direction = (String(b.direction) === 'Exit') ? 'Exit' : 'Entry';
+  if (b.speed     != null) l.speed     = Math.max(0, Math.min(200, +b.speed || 0));
+  if (b.headway   != null) l.headway   = Math.max(0, Math.min(500, +b.headway || 0));
+  if (b.toll      != null) l.toll      = Math.max(0, Math.min(100000, +b.toll || 0));
+  if (b.active    != null) l.active    = !!b.active;
+  saveDB();
+  res.json(l);
+});
+
+/* ---------- System settings ---------- */
+app.get('/api/system-settings', authRequired, (req, res) => res.json(db.systemSettings));
+app.put('/api/system-settings', authRequired, (req, res) => {
+  const b = req.body || {};
+  if (b.general && typeof b.general === 'object') {
+    const g = db.systemSettings.general;
+    if (b.general.plazaName     != null) g.plazaName     = String(b.general.plazaName);
+    if (b.general.plazaCode     != null) g.plazaCode     = String(b.general.plazaCode);
+    if (b.general.timeZone      != null) g.timeZone      = String(b.general.timeZone);
+    if (b.general.retentionDays != null) g.retentionDays = Math.max(1, Math.min(3650, +b.general.retentionDays || 0));
+    if (b.general.reportEmail   != null) g.reportEmail   = String(b.general.reportEmail);
+  }
+  if (b.features && typeof b.features === 'object') {
+    for (const k of ['autoViolation','bankSync','cctvRecording','nightMode','smsAlerts','maintenance','debugLogging']) {
+      if (b.features[k] != null) db.systemSettings.features[k] = !!b.features[k];
+    }
+  }
+  saveDB();
+  res.json(db.systemSettings);
+});
+
+/* ---------- System users (UNIFIED with /api/users / db.users) ----------
+ * Configuration → Users and the Admin page now read/write the same list.
+ * We project db.users into the {username, last, status} shape the Configuration
+ * UI expects, deriving `username` from the email local-part when absent.
+ */
+function deriveUsername(u) {
+  if (u.username) return u.username;
+  if (u.email)    return String(u.email).split('@')[0];
+  return (u.name || 'user').toLowerCase().replace(/\s+/g, '.');
+}
+function projectUser(u) {
+  return {
+    id: u.id,
+    name: u.name || '',
+    username: deriveUsername(u),
+    role: u.role || 'Operator',
+    email: u.email || '',
+    last: u.last || '—',
+    status: u.status || 'Active',
+  };
+}
+function applyUserPatch(target, body) {
+  if (body.name     != null) target.name     = String(body.name);
+  if (body.username != null) target.username = String(body.username);
+  if (body.role     != null) target.role     = String(body.role);
+  if (body.email    != null) target.email    = String(body.email);
+  if (body.status   != null) target.status   = (String(body.status) === 'Inactive') ? 'Inactive' : 'Active';
+  if (body.last     != null) target.last     = String(body.last);
+  return target;
+}
+
+app.get('/api/system-users', authRequired, (req, res) => {
+  res.json((db.users || []).map(projectUser));
+});
+app.post('/api/system-users', authRequired, (req, res) => {
+  const u = applyUserPatch({
+    id: crypto.randomUUID(),
+    name: '', username: '', role: 'Operator', email: '', last: '—', status: 'Active',
+    plaza: 'NH-48 Gurugram', color: '#2563eb',
+  }, req.body || {});
+  (db.users = db.users || []).unshift(u);
+  saveDB();
+  res.json(projectUser(u));
+});
+app.put('/api/system-users/:id', authRequired, (req, res) => {
+  const u = (db.users || []).find(x => String(x.id) === String(req.params.id));
+  if (!u) return res.status(404).json({ error: 'not found' });
+  applyUserPatch(u, req.body || {});
+  saveDB();
+  res.json(projectUser(u));
+});
+app.delete('/api/system-users/:id', authRequired, (req, res) => {
+  const i = (db.users || []).findIndex(x => String(x.id) === String(req.params.id));
+  if (i === -1) return res.status(404).json({ error: 'not found' });
+  db.users.splice(i, 1);
+  saveDB();
+  res.json({ ok: true });
+});
+
+/* ---------- Thresholds + communication ---------- */
+app.get('/api/thresholds', authRequired, (req, res) => {
+  res.json({ thresholds: db.thresholds, comm: db.commSettings });
+});
+app.put('/api/thresholds', authRequired, (req, res) => {
+  const b = req.body || {};
+  if (b.thresholds && typeof b.thresholds === 'object') {
+    const t = db.thresholds;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, +v || 0));
+    if (b.thresholds.speedKmh          != null) t.speedKmh          = clamp(b.thresholds.speedKmh, 40, 100);
+    if (b.thresholds.violationPct      != null) t.violationPct      = clamp(b.thresholds.violationPct, 1, 20);
+    if (b.thresholds.failedTxn         != null) t.failedTxn         = clamp(b.thresholds.failedTxn, 1, 50);
+    if (b.thresholds.cameraDowntimeMin != null) t.cameraDowntimeMin = clamp(b.thresholds.cameraDowntimeMin, 1, 30);
+    if (b.thresholds.rfidReadRatePct   != null) t.rfidReadRatePct   = clamp(b.thresholds.rfidReadRatePct, 80, 100);
+    if (b.thresholds.pingTimeoutMs     != null) t.pingTimeoutMs     = clamp(b.thresholds.pingTimeoutMs, 50, 500);
+  }
+  if (b.comm && typeof b.comm === 'object') {
+    const c = db.commSettings;
+    if (b.comm.alertEmails        != null) c.alertEmails        = String(b.comm.alertEmails);
+    if (b.comm.smsNumbers         != null) c.smsNumbers         = String(b.comm.smsNumbers);
+    if (b.comm.webhookUrl         != null) c.webhookUrl         = String(b.comm.webhookUrl);
+    if (b.comm.emailAlertsEnabled != null) c.emailAlertsEnabled = !!b.comm.emailAlertsEnabled;
+  }
+  saveDB();
+  res.json({ thresholds: db.thresholds, comm: db.commSettings });
+});
+
 /* ---------- dashboard ---------- */
 app.get('/api/dashboard', authRequired, (req, res) => res.json(db.dashboard));
 
 app.get('/api/dashboard/panels', authRequired, (req, res) => {
   const s = anprStats();
   // Hourly buckets from real detections (last 24h, 3h groups to match 9 bars)
-  const hourly = anpr.db.prepare(`
+  const hourly24 = anpr.db.prepare(`
     SELECT strftime('%H', ts) AS h, COUNT(*) AS n
     FROM toll_transactions
     WHERE ts >= datetime('now','-24 hours')
     GROUP BY h
   `).all();
   const buckets = new Array(8).fill(0);   // 00,03,06,09,12,15,18,21
-  for (const r of hourly) {
+  for (const r of hourly24) {
     const idx = Math.min(7, Math.floor(parseInt(r.h, 10) / 3));
     buckets[idx] += r.n;
+  }
+  // Fallback: if nothing in the last 24h, show all-time distribution so the chart isn't blank.
+  if (buckets.every(v => v === 0)) {
+    const hourlyAll = anpr.db.prepare(`
+      SELECT strftime('%H', ts) AS h, COUNT(*) AS n FROM toll_transactions GROUP BY h
+    `).all();
+    for (const r of hourlyAll) {
+      const idx = Math.min(7, Math.floor(parseInt(r.h, 10) / 3));
+      buckets[idx] += r.n;
+    }
   }
   const peakIdx = buckets.indexOf(Math.max(...buckets));
   const peakLbl = ['00','03','06','09','12','15','18','21'][peakIdx] + ':00';
@@ -685,8 +1036,23 @@ function buildNotifs() {
   }));
 }
 let _notifs = buildNotifs();
+let _nextNotifId = _notifs.length + 1;
+function pushNotif(n) {
+  _notifs.unshift({
+    id: _nextNotifId++,
+    kind: n.kind || 'info',
+    title: n.title || 'Notification',
+    body: n.body || '',
+    time: new Date().toISOString(),
+    read: false,
+  });
+  if (_notifs.length > 200) _notifs.length = 200;
+}
+// Allow the ANPR module (threshold-driven alerts) to surface notifications.
+try { anpr.setNotifier && anpr.setNotifier(pushNotif); } catch {}
+
 app.get('/api/notifications', authRequired, (req, res) => {
-  res.json({ unread: 836, items: _notifs });
+  res.json({ unread: _notifs.filter(n => !n.read).length, items: _notifs });
 });
 app.post('/api/notifications/read-all', authRequired, (req, res) => {
   _notifs = _notifs.map(n => ({ ...n, read:true }));
